@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100d12">
+<title>Aviator Predator AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100d12;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:25px 12px;background:#1b1118;border-bottom:2px solid #fa414b}
+h1{color:#ff4b55;margin:5px;font-size:27px}
+header p{color:#aaa;font-size:12px}
+main{max-width:850px;margin:22px auto;padding:15px}
+.card{background:#211a22;border:1px solid #44313c;border-radius:14px;padding:18px;margin-bottom:16px}
+h2{font-size:17px;color:#ff6570;margin-top:0}
+input{background:#100d12;border:1px solid #65404c;color:white;padding:13px;border-radius:8px;width:100%;font-size:17px}
+button{border:0;border-radius:8px;padding:13px;background:#ed414d;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.add{width:100%;margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.stat{background:#171319;border-radius:10px;padding:14px}
+.stat small{color:#aaa}
+.stat strong{display:block;font-size:25px;margin-top:8px;color:#ff6670}
+.history{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 12px;border-radius:8px;background:#38252d;color:#ff9ba2}
+.high{background:#20372b;color:#83e6a1}
+.bar{height:9px;background:#49343c;border-radius:8px;overflow:hidden;margin:8px 0 14px}
+.fill{height:100%;background:#fa4b56}
+.secondary{background:#49404a;margin:5px 3px 0 0}
+.note{font-size:12px;color:#aaa;line-height:1.6}
+footer{text-align:center;padding:20px;color:#888;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+<h1>✈ AVIATOR PREDATOR AI</h1>
+<p>MANUAL MULTIPLIER ANALYSIS SYSTEM</p>
+</header>
+<main>
+<section class="card">
+<h2>ENTER GAME RESULT</h2>
+<input id="multiplier" type="number" min="0.01" step="0.01"
+placeholder="Enter multiplier e.g. 2.45">
+<button class="add" onclick="addResult()">ADD RESULT</button>
+</section>
+
+<section class="stats">
+<div class="stat"><small>Total rounds</small><strong id="total">0</strong></div>
+<div class="stat"><small>Average multiplier</small><strong id="average">0.00x</strong></div>
+<div class="stat"><small>Highest multiplier</small><strong id="highest">0.00x</strong></div>
+<div class="stat"><small>Below 2x</small><strong id="below">0%</strong></div>
+</section>
+
+<section class="card" style="margin-top:16px">
+<h2>ROUND HISTORY</h2>
+<div id="history" class="history">No results recorded.</div>
+<button class="secondary" onclick="undo()">UNDO LAST</button>
+<button class="secondary" onclick="exportData()">EXPORT CSV</button>
+<button class="secondary" onclick="clearData()">CLEAR HISTORY</button>
+</section>
+
+<section class="card">
+<h2>STATISTICAL ANALYSIS</h2>
+<div id="analysis" class="note">Enter game results to begin analysis.</div>
+</section>
+
+<section class="card">
+<h2>ABOUT THE ANALYSIS</h2>
+<p class="note">
+This application records manually entered game results
+and calculates historical statistics. It does not access
+Tushide's private systems or know upcoming game outcomes.
+Past multipliers do not reliably predict future rounds.
+Never bet money you cannot afford to lose.
+</p>
+</section>
+</main>
+<footer>AVIATOR PREDATOR AI · MANUAL EDITION</footer>
+
+<script>
+let results=[];
+try {
+ results=JSON.parse(localStorage.getItem("aviatorResults")||"[]");
+ if(!Array.isArray(results)||!results.every(x=>Number.isFinite(x)&&x>0)) results=[];
+} catch(e){results=[];}
+
+function save(){
+ localStorage.setItem("aviatorResults",JSON.stringify(results));
+ render();
+}
+function addResult(){
+ const input=document.getElementById("multiplier");
+ const n=Number(input.value);
+ if(!Number.isFinite(n)||n<=0||n>1000000){
+ alert("Enter a valid positive multiplier.");
+ return;
+ }
+ results.push(Math.round(n*100)/100);
+ input.value="";
+ save();
+}
+function undo(){
+ results.pop();
+ save();
+}
+function clearData(){
+ if(confirm("Delete all saved results?")){
+  results=[];
+  save();
+ }
+}
+function render(){
+ const count=results.length;
+ const avg=count?results.reduce((a,b)=>a+b,0)/count:0;
+ const max=count?Math.max(...results):0;
+ const low=count?results.filter(x=>x<2).length/count*100:0;
+ document.getElementById("total").textContent=count;
+ document.getElementById("average").textContent=avg.toFixed(2)+"x";
+ document.getElementById("highest").textContent=max.toFixed(2)+"x";
+ document.getElementById("below").textContent=low.toFixed(1)+"%";
+ const history=document.getElementById("history");
+ history.innerHTML="";
+ if(!count) history.textContent="No results recorded.";
+ results.slice().reverse().slice(0,100).forEach(n=>{
+  const el=document.createElement("span");
+  el.className="chip"+(n>=2?" high":"");
+  el.textContent=n.toFixed(2)+"x";
+  history.appendChild(el);
+ });
+ if(!count){
+  document.getElementById("analysis").textContent="Enter game results to begin analysis.";
+  return;
+ }
+ const groups=[
+  ["Below 2x",results.filter(x=>x<2).length],
+  ["2x to below 5x",results.filter(x=>x>=2&&x<5).length],
+  ["5x to below 10x",results.filter(x=>x>=5&&x<10).length],
+  ["10x and above",results.filter(x=>x>=10).length]
+ ];
+ document.getElementById("analysis").innerHTML="";
+ groups.forEach(([name,num])=>{
+  const pct=num/count*100;
+  const label=document.createElement("div");
+  label.textContent=name+": "+num+" ("+pct.toFixed(1)+"%)";
+  const bar=document.createElement("div");
+  bar.className="bar";
+  const fill=document.createElement("div");
+  fill.className="fill";
+  fill.style.width=pct+"%";
+  bar.appendChild(fill);
+  document.getElementById("analysis").append(label,bar);
+ });
+}
+function exportData(){
+ if(!results.length){alert("No results to export.");return;}
+ const csv="Round,Multiplier\n"+results.map((v,i)=>(i+1)+","+v).join("\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ const a=document.createElement("a");
+ a.href=url;a.download="aviator-history.csv";a.click();
+ URL.revokeObjectURL(url);
+}
+document.getElementById("multiplier").addEventListener("keydown",e=>{
+ if(e.key==="Enter")addResult();
+});
+render();
+</script>
+</body>
+</html>
